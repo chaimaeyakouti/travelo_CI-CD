@@ -20,7 +20,7 @@ public class Flight {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_flight")
-    private int idFlight;
+    private long idFlight;
 
     @Column(name = "departure_city")
     private String departureCity;
@@ -53,7 +53,7 @@ public class Flight {
 
     // Constructors, getters and setters
 
-    public int getIdFlight() {
+    public long getIdFlight() {
         return idFlight;
     }
 

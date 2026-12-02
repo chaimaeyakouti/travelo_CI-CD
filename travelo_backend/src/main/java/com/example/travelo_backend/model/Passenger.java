@@ -14,7 +14,7 @@ public class Passenger {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_passenger")
-    private int idPassenger;
+    private long idPassenger;
 
     @Column(name = "first_name",nullable = false)
     private String firstName;
@@ -33,7 +33,7 @@ public class Passenger {
 
     // Constructors, getters and setters
 
-    public int getIdPassenger() {
+    public long getIdPassenger() {
         return idPassenger;
     }
 

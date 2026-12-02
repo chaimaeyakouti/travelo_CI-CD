@@ -14,7 +14,7 @@ public class Reservation {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private int id; 
+    private long id; 
 
     @ManyToOne
     @JoinColumn(name = "id_passenger")
@@ -29,7 +29,7 @@ public class Reservation {
 
     // Constructors, getters and setters
 
-    public int getId() {
+    public long getId() {
         return id;
     }
 

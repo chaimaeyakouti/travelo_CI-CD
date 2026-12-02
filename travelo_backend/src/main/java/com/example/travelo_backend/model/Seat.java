@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 public class Seat {
 
     @Id
-    private int id;
+    private Long id;
 
     @OneToOne
     @JoinColumn(name = "id_flight")
@@ -127,11 +127,11 @@ public class Seat {
     private String d9;
 
     // Constructors, getters and setters 
-    public int getId() {
+    public long getId() {
         return id;
     }
 
-    public int getIdFlight() {
+    public long getIdFlight() {
         return this.flight.getIdFlight();
     }
 
