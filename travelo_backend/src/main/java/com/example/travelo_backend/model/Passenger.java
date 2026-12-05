@@ -16,6 +16,7 @@ public class Passenger {
     @Column(name = "id_passenger")
     private long idPassenger;
 
+
     @Column(name = "first_name",nullable = false)
     private String firstName;
 
