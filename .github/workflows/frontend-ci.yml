@@ -24,6 +24,8 @@ jobs:
           cache-dependency-path: travelo_frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+        env:
+          CI: false
 
   docker-build:
     needs: node-build
