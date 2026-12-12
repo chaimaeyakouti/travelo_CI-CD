@@ -56,9 +56,13 @@ button {
 }
 body {
   margin: 0;
-  background-color: #e80d0d99;
+  background-color: #e80d0d !important;
   overflow-x: hidden;
   padding: 0;
+  min-height: 100vh;
+}
+#root {
+  background-color: #e80d0d !important;
   min-height: 100vh;
 }
 .header {
