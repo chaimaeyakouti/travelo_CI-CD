@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.travelo_backend.model.Flight;
 import com.example.travelo_backend.service.FlightService;
-
+@CrossOrigin(origins = "*") 
 @RestController
 @RequestMapping("/api/flights")
 public class FlightController {
