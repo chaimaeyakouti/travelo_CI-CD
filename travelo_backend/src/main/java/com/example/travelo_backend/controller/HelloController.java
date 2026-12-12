@@ -10,6 +10,6 @@ public class HelloController {
 
     @GetMapping("/hello")
     public String hello() {
-        return "Hello, M. IDRISS ALLAKI!";
+        return "Hello, World!";
     }
 }
