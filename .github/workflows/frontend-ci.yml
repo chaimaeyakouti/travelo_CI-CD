@@ -8,7 +8,6 @@ on:
       - '.github/workflows/frontend-ci.yml'
   pull_request:
     branches: [ main ]
-
 jobs:
   node-build:
     runs-on: ubuntu-latest
@@ -26,7 +25,6 @@ jobs:
       - run: npm run build
         env:
           CI: false
-
   docker-build:
     needs: node-build
     runs-on: ubuntu-latest
@@ -40,3 +38,27 @@ jobs:
       - run: |
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:v1
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:${{ github.sha }}
+  update-infra-repo:
+    needs: docker-build 
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Infra Repo
+        uses: actions/checkout@v4
+        with:
+          repository: mouhcineayoubb-code/travelo-k8s-manifests
+          token: ${{ secrets.TARGET_REPO_PAT }} 
+          path: infra-repo
+          
+      - name: Update image tag in YAML
+        run: |
+          cd infra-repo
+          # Remplace le tag de l'image dans le fichier YAML
+          sed -i "s|image: .*travelo-frontend:.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:${{ github.sha }}|g" k8s/frontend-deployment.yaml
+          
+      - name: Commit and Push changes
+        run: |
+          cd infra-repo
+          git config --global user.name "GitHub Actions Bot"
+          git config --global user.email "actions@github.com"
+          git commit -am "Auto-update frontend image to ${{ github.sha }}"
+          git push

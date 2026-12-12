@@ -40,5 +40,31 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:v1 travelo_backend
-      - run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:v1
+      - run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:v1 -t ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:${{ github.sha }} travelo_backend
+      - run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:v1
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:${{ github.sha }}
+          
+  update-infra-repo:
+    needs: docker-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Infra Repo
+        uses: actions/checkout@v4
+        with:
+          repository: mouhcineayoubb-code/travelo-k8s-manifests
+          token: ${{ secrets.TARGET_REPO_PAT }}
+          path: infra-repo
+          
+      - name: Update image tag in YAML
+        run: |
+          cd infra-repo
+          sed -i "s|image: .*travelo-backend:.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:${{ github.sha }}|g" k8s/backend-deployment.yaml
+          
+      - name: Commit and Push changes
+        run: |
+          cd infra-repo
+          git config --global user.name "GitHub Actions Bot"
+          git config --global user.email "actions@github.com"
+          git commit -am "Auto-update backend image to ${{ github.sha }}"
+          git push
