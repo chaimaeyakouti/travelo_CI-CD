@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: mouhcineayoubb-code/travelo-k8s-manifests
-          token: ${{ secrets.TARGET_REPO_PAT }}
+          token: ${{ secrets.GITOPS_TOKEN }}
           path: infra-repo
           
       - name: Update image tag in YAML
