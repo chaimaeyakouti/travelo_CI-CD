@@ -2,12 +2,20 @@ name: Frontend CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
     paths:
       - 'travelo_frontend/**'
       - '.github/workflows/frontend-ci.yml'
   pull_request:
-    branches: [ main ]
+    branches: [main]
+    paths:
+      - 'travelo_frontend/**'
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   node-build:
     runs-on: arc-runner-set
@@ -25,8 +33,11 @@ jobs:
       - run: npm run build
         env:
           CI: false
+
+  # RULE : on ne publie l'image que depuis main, jamais depuis une pull request
   docker-build:
     needs: node-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: arc-runner-set
     steps:
       - uses: actions/checkout@v4
@@ -38,8 +49,11 @@ jobs:
       - run: |
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:v1
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:${{ github.sha }}
+
+  # RULE : on ne met à jour le dépôt GitOps (donc on ne déploie) que depuis main
   update-infra-repo:
-    needs: docker-build 
+    needs: docker-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: arc-runner-set
     steps:
       - name: Checkout Infra Repo
@@ -48,13 +62,12 @@ jobs:
           repository: mouhcineayoubb-code/travelo-k8s-manifests
           token: ${{ secrets.GITOPS_TOKEN }}
           path: infra-repo
-          
+
       - name: Update image tag in YAML
         run: |
           cd infra-repo
-          # Remplace le tag de l'image dans le fichier YAML
           sed -i "s|image: .*travelo-frontend:.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/travelo-frontend:${{ github.sha }}|g" k8s/frontend-deployment.yaml
-          
+
       - name: Commit and Push changes
         run: |
           cd infra-repo
