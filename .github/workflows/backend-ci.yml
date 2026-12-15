@@ -2,15 +2,25 @@ name: Backend CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
     paths:
       - 'travelo_backend/**'
       - '.github/workflows/backend-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'travelo_backend/**'
   workflow_dispatch:
+
+# Un nouveau push sur la même branche annule l'exécution devenue inutile.
+# Sur main, on n'annule jamais : on ne veut pas couper un déploiement en cours.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   maven-build:
-    runs-on: arc-runner-set 
+    runs-on: arc-runner-set
     defaults:
       run:
         working-directory: travelo_backend
@@ -22,14 +32,17 @@ jobs:
           java-version: '25'
           cache: maven
       - run: ./mvnw -B clean package
-      - uses: actions/upload-artifact@v7
+      # Le jar n'est envoyé que s'il va servir à construire l'image
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
         with:
           name: backend-jar
           path: travelo_backend/target/*.jar
 
-          
+  # RULE : on ne publie l'image que depuis main, jamais depuis une pull request
   docker-build:
     needs: maven-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: arc-runner-set
     steps:
       - uses: actions/checkout@v7
@@ -45,9 +58,11 @@ jobs:
       - run: |
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:v1
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:${{ github.sha }}
-          
+
+  # RULE : on ne met à jour le dépôt GitOps (donc on ne déploie) que depuis main
   update-infra-repo:
     needs: docker-build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: arc-runner-set
     steps:
       - name: Checkout Infra Repo
@@ -56,12 +71,12 @@ jobs:
           repository: mouhcineayoubb-code/travelo-k8s-manifests
           token: ${{ secrets.GITOPS_TOKEN }}
           path: infra-repo
-          
+
       - name: Update image tag in YAML
         run: |
           cd infra-repo
           sed -i "s|image: .*travelo-backend:.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/travelo-backend:${{ github.sha }}|g" k8s/backend-deployment.yaml
-          
+
       - name: Commit and Push changes
         run: |
           cd infra-repo

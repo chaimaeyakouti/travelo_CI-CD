@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 public class HelloController {
 
+//  test rules
+
     @GetMapping("/hello")
     public String hello() {
         return "Hello, World!";
