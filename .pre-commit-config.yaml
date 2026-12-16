@@ -1,0 +1,14 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key        # refuse un commit contenant une clé privée
+      - id: check-added-large-files   # refuse les fichiers trop gros
+      - id: check-merge-conflict      # refuse les marqueurs de conflit oubliés
+      - id: check-yaml                # refuse un YAML invalide (workflows, manifestes)
+        args: [--allow-multiple-documents]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks                  # cherche des secrets (tokens, mots de passe, clés API)
