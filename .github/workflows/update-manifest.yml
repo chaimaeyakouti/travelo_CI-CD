@@ -1,0 +1,48 @@
+name: Update K8s manifest (reusable)
+
+# Job générique : met à jour le tag d'image dans le dépôt des manifestes (GitOps).
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        description: "Nom de l'image sans le compte (ex: travelo-backend)"
+        required: true
+        type: string
+      manifest-file:
+        description: "Fichier à modifier (ex: k8s/backend-deployment.yaml)"
+        required: true
+        type: string
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      GITOPS_TOKEN:
+        required: true
+
+jobs:
+  update-infra-repo:
+    runs-on: arc-runner-set
+    steps:
+      - name: Checkout du dépôt des manifestes
+        uses: actions/checkout@v4
+        with:
+          repository: mouhcineayoubb-code/travelo-k8s-manifests
+          token: ${{ secrets.GITOPS_TOKEN }}
+          path: infra-repo
+
+      - name: Mise à jour du tag de l'image
+        run: |
+          cd infra-repo
+          sed -i "s|image: .*${{ inputs.image-name }}:.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:${{ github.sha }}|g" ${{ inputs.manifest-file }}
+
+      - name: Commit et push
+        run: |
+          cd infra-repo
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          if git diff --quiet; then
+            echo "Aucun changement à publier."
+            exit 0
+          fi
+          git commit -am "Auto-update ${{ inputs.image-name }} image to ${{ github.sha }}"
+          git pull --rebase
+          git push
