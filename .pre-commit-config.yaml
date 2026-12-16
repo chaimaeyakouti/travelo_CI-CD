@@ -9,6 +9,6 @@ repos:
         args: [--allow-multiple-documents]
 
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
+    rev: v8.24.2
     hooks:
       - id: gitleaks                  # cherche des secrets (tokens, mots de passe, clés API)
