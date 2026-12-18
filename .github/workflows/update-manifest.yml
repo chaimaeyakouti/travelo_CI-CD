@@ -1,6 +1,7 @@
 name: Update K8s manifest (reusable)
 
 # Job générique : met à jour le tag d'image dans le dépôt des manifestes (GitOps).
+# Le token GitOps et le compte Docker Hub viennent de Vault.
 on:
   workflow_call:
     inputs:
@@ -13,26 +14,37 @@ on:
         required: true
         type: string
     secrets:
-      DOCKERHUB_USERNAME:
+      VAULT_ROLE_ID:
         required: true
-      GITOPS_TOKEN:
+      VAULT_SECRET_ID:
         required: true
 
 jobs:
   update-infra-repo:
     runs-on: arc-runner-set
     steps:
+      - name: Récupérer les secrets depuis Vault
+        uses: hashicorp/vault-action@v3
+        with:
+          url: http://vault.vault.svc.cluster.local:8200
+          method: approle
+          roleId: ${{ secrets.VAULT_ROLE_ID }}
+          secretId: ${{ secrets.VAULT_SECRET_ID }}
+          secrets: |
+            secret/data/travelo/ci DOCKERHUB_USERNAME | DOCKERHUB_USERNAME ;
+            secret/data/travelo/ci GITOPS_TOKEN       | GITOPS_TOKEN
+
       - name: Checkout du dépôt des manifestes
         uses: actions/checkout@v4
         with:
           repository: mouhcineayoubb-code/travelo-k8s-manifests
-          token: ${{ secrets.GITOPS_TOKEN }}
+          token: ${{ env.GITOPS_TOKEN }}
           path: infra-repo
 
       - name: Mise à jour du tag de l'image
         run: |
           cd infra-repo
-          sed -i "s|image: .*${{ inputs.image-name }}:.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:${{ github.sha }}|g" ${{ inputs.manifest-file }}
+          sed -i "s|image: .*${{ inputs.image-name }}:.*|image: ${{ env.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:${{ github.sha }}|g" ${{ inputs.manifest-file }}
 
       - name: Commit et push
         run: |

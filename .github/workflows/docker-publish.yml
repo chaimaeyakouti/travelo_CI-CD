@@ -1,7 +1,7 @@
 name: Docker publish (reusable)
 
 # Job générique : construit une image Docker et la publie sur Docker Hub.
-# Il ne se lance jamais seul : il est appelé par un autre workflow.
+# Les identifiants Docker Hub viennent de Vault.
 on:
   workflow_call:
     inputs:
@@ -24,9 +24,9 @@ on:
         type: string
         default: ""
     secrets:
-      DOCKERHUB_USERNAME:
+      VAULT_ROLE_ID:
         required: true
-      DOCKERHUB_TOKEN:
+      VAULT_SECRET_ID:
         required: true
 
 jobs:
@@ -34,6 +34,17 @@ jobs:
     runs-on: arc-runner-set
     steps:
       - uses: actions/checkout@v4
+
+      - name: Récupérer les secrets depuis Vault
+        uses: hashicorp/vault-action@v3
+        with:
+          url: http://vault.vault.svc.cluster.local:8200
+          method: approle
+          roleId: ${{ secrets.VAULT_ROLE_ID }}
+          secretId: ${{ secrets.VAULT_SECRET_ID }}
+          secrets: |
+            secret/data/travelo/ci DOCKERHUB_USERNAME | DOCKERHUB_USERNAME ;
+            secret/data/travelo/ci DOCKERHUB_TOKEN    | DOCKERHUB_TOKEN
 
       - name: Télécharger l'artefact de build
         if: inputs.artifact-name != ''
@@ -44,17 +55,17 @@ jobs:
 
       - uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ env.DOCKERHUB_TOKEN }}
 
       - name: Build de l'image
         run: |
           docker build \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:v1 \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:${{ github.sha }} \
+            -t ${{ env.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:v1 \
+            -t ${{ env.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:${{ github.sha }} \
             ${{ inputs.context }}
 
       - name: Push de l'image
         run: |
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:v1
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:${{ github.sha }}
+          docker push ${{ env.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:v1
+          docker push ${{ env.DOCKERHUB_USERNAME }}/${{ inputs.image-name }}:${{ github.sha }}
