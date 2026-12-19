@@ -13,6 +13,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Version fixée (jamais "latest") : cf. incident supply chain Trivy de mars 2026
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.69.3
+
 jobs:
   # ---------------------------------------------------------------
   # SAST : analyse statique du code source (backend Java + frontend React)
@@ -22,7 +26,7 @@ jobs:
     runs-on: arc-runner-set
     permissions:
       contents: read
-      security-events: write   # nécessaire pour envoyer les résultats à l'onglet Security
+      security-events: write
       actions: read
     steps:
       - uses: actions/checkout@v4
@@ -37,10 +41,51 @@ jobs:
               --metrics=off \
               --sarif-output=semgrep.sarif
 
-      # Envoi des résultats à GitHub Security (outil de gestion des vulnérabilités)
       - name: Envoyer les résultats à GitHub Security
         if: always() && hashFiles('semgrep.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: semgrep.sarif
           category: semgrep
+
+  # ---------------------------------------------------------------
+  # SCA : analyse des dépendances (pom.xml, package-lock.json)
+  # ---------------------------------------------------------------
+  sca:
+    name: SCA (Trivy)
+    runs-on: arc-runner-set
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan des dépendances avec Trivy
+        run: |
+          mkdir -p .trivycache
+          docker run --rm \
+            -v "$PWD:/src" -w /src \
+            -v "$PWD/.trivycache:/root/.cache/" \
+            ${{ env.TRIVY_IMAGE }} \
+            fs . \
+              --scanners vuln \
+              --skip-dirs node_modules --skip-dirs target \
+              --format json --output trivy-sca.json
+
+      - name: Conversion du rapport au format SARIF
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src ${{ env.TRIVY_IMAGE }} \
+            convert --format sarif --output trivy-sca.sarif trivy-sca.json
+
+      - name: Résumé lisible dans les logs (HIGH et CRITICAL)
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src ${{ env.TRIVY_IMAGE }} \
+            convert --format table --severity HIGH,CRITICAL trivy-sca.json
+
+      - name: Envoyer les résultats à GitHub Security
+        if: always() && hashFiles('trivy-sca.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-sca.sarif
+          category: trivy-sca
