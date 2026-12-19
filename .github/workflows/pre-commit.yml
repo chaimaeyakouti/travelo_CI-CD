@@ -1,10 +1,4 @@
 name: Pre-commit checks
-
-# Filet de sécurité côté serveur.
-# Les pre-commit hooks tournent sur le poste du développeur, où ils peuvent être
-# désactivés (git commit --no-verify) ou ne jamais avoir été installés.
-# Ce workflow rejoue les mêmes contrôles sur tous les commits poussés : personne
-# ne peut le contourner depuis son poste.
 on:
   push:
     branches: [main]
@@ -15,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  GITLEAKS_VERSION: v8.24.2   # garder la même version que le rev de .pre-commit-config.yaml
+  GITLEAKS_VERSION: v8.24.2   
 
 jobs:
   pre-commit:
@@ -23,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0       # historique complet, nécessaire pour examiner chaque commit
+          fetch-depth: 0       
 
       - name: Déterminer la plage de commits à contrôler
         id: range

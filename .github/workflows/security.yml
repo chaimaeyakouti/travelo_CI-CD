@@ -1,0 +1,46 @@
+name: Security scans
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------
+  # SAST : analyse statique du code source (backend Java + frontend React)
+  # ---------------------------------------------------------------
+  sast:
+    name: SAST (Semgrep)
+    runs-on: arc-runner-set
+    permissions:
+      contents: read
+      security-events: write   # nécessaire pour envoyer les résultats à l'onglet Security
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Analyse du code avec Semgrep
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:latest \
+            semgrep scan \
+              --config p/default \
+              --config p/owasp-top-ten \
+              --exclude node_modules --exclude target --exclude build \
+              --metrics=off \
+              --sarif-output=semgrep.sarif
+
+      # Envoi des résultats à GitHub Security (outil de gestion des vulnérabilités)
+      - name: Envoyer les résultats à GitHub Security
+        if: always() && hashFiles('semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
