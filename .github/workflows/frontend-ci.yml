@@ -38,6 +38,10 @@ jobs:
 
   publish-image:
     needs: node-build
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     uses: ./.github/workflows/docker-publish.yml
     with:

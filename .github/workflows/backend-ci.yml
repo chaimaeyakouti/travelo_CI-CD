@@ -44,6 +44,10 @@ jobs:
   # Règle : on ne publie et ne déploie que depuis main, jamais depuis une pull request
   publish-image:
     needs: maven-build
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     uses: ./.github/workflows/docker-publish.yml
     with:
