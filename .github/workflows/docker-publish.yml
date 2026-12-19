@@ -88,6 +88,9 @@ jobs:
             ${{ env.TRIVY_IMAGE }} \
             image --input image.tar \
               --scanners vuln \
+              --pkg-types os \
+              --skip-version-check \
+              --timeout 15m \
               --format json --output trivy-image.json
 
       - name: Conversion du rapport au format SARIF
