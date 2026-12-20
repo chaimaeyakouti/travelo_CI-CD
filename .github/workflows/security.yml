@@ -16,6 +16,8 @@ permissions:
 env:
   # Version fixée (jamais "latest") : cf. incident supply chain Trivy de mars 2026
   TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.69.3
+  CVSS_THRESHOLD: "5.0"
+  GATE_MODE: report      # "report" = affiche seulement ; "enforce" = bloque le pipeline
 
 jobs:
   # ---------------------------------------------------------------
@@ -89,3 +91,11 @@ jobs:
         with:
           sarif_file: trivy-sca.sarif
           category: trivy-sca
+          
+      - name: Contrôle du seuil CVSS (SCA)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w python:3.12-slim \
+            python .github/scripts/cvss_gate.py trivy-sca.json \
+              --threshold ${{ env.CVSS_THRESHOLD }} \
+              --mode ${{ env.GATE_MODE }} \
+              --allowlist .github/security/accepted-risks.txt    

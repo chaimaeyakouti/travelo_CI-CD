@@ -1,0 +1,6 @@
+# Registre des risques acceptés
+# Format : IDENTIFIANT | date d'expiration (AAAA-MM-JJ) | justification
+# Une ligne par faille. Passée la date, la faille redevient bloquante.
+#
+# Exemple :
+# CVE-2099-0001 | 2027-03-31 | Outil de build uniquement, absent de l'image finale
