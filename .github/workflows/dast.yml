@@ -1,0 +1,92 @@
+name: DAST (OWASP ZAP)
+
+# Se lance après un déploiement réussi (Backend CI ou Frontend CI sur main),
+# ou à la demande (bouton "Run workflow").
+on:
+  workflow_run:
+    workflows: ["Backend CI", "Frontend CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: dast
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # "stable" est une étiquette mobile : à fixer sur une version précise
+  # une fois que le scan fonctionne (cf. incident supply chain Trivy).
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:stable
+  FRONTEND_URL: http://travelo-frontend.travelo.svc.cluster.local
+  BACKEND_URL: http://travelo-backend.travelo.svc.cluster.local:8080/api/hello
+
+jobs:
+  dast:
+    name: DAST (ZAP)
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: arc-runner-set
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      # ArgoCD vérifie le dépôt de manifestes toutes les 3 minutes environ :
+      # on lui laisse le temps de déployer la nouvelle version.
+      - name: Attendre le déploiement par ArgoCD
+        if: github.event_name == 'workflow_run'
+        run: sleep 240
+
+      - name: Préparer le dossier des rapports
+        run: |
+          mkdir -p zap-out
+          chmod 777 zap-out
+
+      - name: Scan ZAP du frontend
+        run: |
+          docker run --rm -v "$PWD/zap-out:/zap/wrk/:rw" ${{ env.ZAP_IMAGE }} \
+            zap-baseline.py -t ${{ env.FRONTEND_URL }} -I -m 2 \
+              -r zap-frontend.html -J zap-frontend.json
+
+      - name: Scan ZAP du backend (API)
+        run: |
+          docker run --rm -v "$PWD/zap-out:/zap/wrk/:rw" ${{ env.ZAP_IMAGE }} \
+            zap-baseline.py -t ${{ env.BACKEND_URL }} -I -m 1 \
+              -r zap-backend.html -J zap-backend.json
+
+      # ZAP ne produit pas de SARIF directement : on convertit son JSON
+      - name: Convertir les rapports au format SARIF
+        run: |
+          for s in frontend backend; do
+            docker run --rm -v "$PWD:/w" -w /w python:3.12-slim \
+              python .github/scripts/zap_to_sarif.py \
+                zap-out/zap-$s.json zap-out/zap-$s.sarif $s
+          done
+
+      - name: Envoyer le frontend à GitHub Security
+        if: always() && hashFiles('zap-out/zap-frontend.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: zap-out/zap-frontend.sarif
+          category: dast-frontend
+
+      - name: Envoyer le backend à GitHub Security
+        if: always() && hashFiles('zap-out/zap-backend.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: zap-out/zap-backend.sarif
+          category: dast-backend
+
+      - name: Conserver les rapports HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-zap
+          path: |
+            zap-out/*.html
+            zap-out/*.json
