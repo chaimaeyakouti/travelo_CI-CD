@@ -93,9 +93,33 @@ jobs:
           category: trivy-sca
           
       - name: Contrôle du seuil CVSS (SCA)
+        shell: bash
         run: |
           docker run --rm -v "$PWD:/w" -w /w python:3.12-slim \
             python .github/scripts/cvss_gate.py trivy-sca.json \
               --threshold ${{ env.CVSS_THRESHOLD }} \
               --mode ${{ env.GATE_MODE }} \
-              --allowlist .github/security/accepted-risks.txt    
+              --allowlist .github/security/accepted-risks.txt \
+            | tee gate-summary.txt
+
+      - name: Récupérer le webhook Discord depuis Vault
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        uses: hashicorp/vault-action@v3
+        with:
+          url: http://vault.vault.svc.cluster.local:8200
+          method: approle
+          roleId: ${{ secrets.VAULT_ROLE_ID }}
+          secretId: ${{ secrets.VAULT_SECRET_ID }}
+          secrets: |
+            secret/data/travelo/ci DISCORD_WEBHOOK_URL | DISCORD_WEBHOOK_URL
+
+      - name: Notifier Discord si des failles bloquantes sont détectées
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w \
+            -e DISCORD_WEBHOOK_URL -e GITHUB_REPOSITORY -e GITHUB_REF_NAME \
+            -e GITHUB_SERVER_URL -e GITHUB_RUN_ID \
+            python:3.12-slim \
+            python .github/scripts/notify_discord.py gate-summary.txt "SCA (dépendances)"
